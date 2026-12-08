@@ -30,6 +30,14 @@ import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
 
+import edu.sfsu.csc413.chess.engine.ChessClock;
+
+import javax.swing.Timer;
+import javax.swing.SwingConstants;
+import java.awt.GridLayout;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+
 /** A small, event-driven Swing board view. */
 public class SwingView implements BoardView {
 
@@ -48,17 +56,37 @@ public class SwingView implements BoardView {
     private Position selected;
     private GameStatus lastStatus;
 
+    // M9: Chess clock display components.
+    private JLabel whiteClockLabel;
+    private JLabel blackClockLabel;
+
+    private JPanel whiteClockPanel;
+    private JPanel blackClockPanel;
+
+    private Timer clockRefreshTimer;
+    private JButton undoButton;
+
+
     @Override
     public void render(Game game) {
+
         this.game = game;
+
         runOnEdt(() -> {
+
             updateLabels();
+
+            updateClockDisplay();
+
             if (boardPanel != null) {
                 boardPanel.repaint();
             }
+
             announceCheckIfNeeded();
         });
     }
+
+
 
     @Override
     public void showMessage(String message) {
@@ -81,12 +109,264 @@ public class SwingView implements BoardView {
 
     @Override
     public void close() {
+
         runOnEdt(() -> {
+
+            if (clockRefreshTimer != null) {
+                clockRefreshTimer.stop();
+            }
+
+            if (controller != null
+                    && controller.isTimedGame()) {
+
+                controller.clock().stop();
+            }
+
             if (frame != null) {
                 frame.dispose();
             }
         });
     }
+
+
+    /**
+     * M9: Creates a digital clock panel for one player.
+     */
+    private JPanel createClockPanel(
+            String playerName,
+            JLabel timeLabel,
+            Color background,
+            Color foreground
+    ) {
+
+        JPanel panel = new JPanel(
+                new BorderLayout(4, 4)
+        );
+
+        panel.setBackground(background);
+
+        panel.setBorder(
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(
+                                Color.GRAY, 2
+                        ),
+                        BorderFactory.createEmptyBorder(
+                                8, 10, 8, 10
+                        )
+                )
+        );
+
+        JLabel nameLabel = new JLabel(
+                playerName,
+                SwingConstants.CENTER
+        );
+
+        nameLabel.setForeground(foreground);
+
+        nameLabel.setFont(
+                new Font(
+                        "SansSerif",
+                        Font.BOLD,
+                        14
+                )
+        );
+
+        timeLabel.setForeground(foreground);
+
+        timeLabel.setHorizontalAlignment(
+                SwingConstants.CENTER
+        );
+
+        timeLabel.setFont(
+                new Font(
+                        "Monospaced",
+                        Font.BOLD,
+                        36
+                )
+        );
+
+        panel.add(
+                nameLabel,
+                BorderLayout.NORTH
+        );
+
+        panel.add(
+                timeLabel,
+                BorderLayout.CENTER
+        );
+
+        return panel;
+    }
+
+
+    /**
+     * M9: Creates the combined chess clock display.
+     */
+    private JPanel createChessClockDisplay() {
+
+        JPanel clocks = new JPanel(
+                new GridLayout(2, 1, 0, 8)
+        );
+
+        whiteClockLabel = new JLabel("05:00");
+
+        blackClockLabel = new JLabel("05:00");
+
+        blackClockPanel = createClockPanel(
+                "BLACK",
+                blackClockLabel,
+                new Color(35, 35, 35),
+                Color.WHITE
+        );
+
+        whiteClockPanel = createClockPanel(
+                "WHITE",
+                whiteClockLabel,
+                new Color(245, 245, 245),
+                Color.BLACK
+        );
+
+        clocks.add(blackClockPanel);
+        clocks.add(whiteClockPanel);
+
+        return clocks;
+    }
+
+
+    /**
+     * M9: Refreshes remaining time and highlights
+     * the active player.
+     */
+    private void updateClockDisplay() {
+
+        if (controller == null
+                || !controller.isTimedGame()
+                || whiteClockLabel == null
+                || blackClockLabel == null) {
+
+            return;
+        }
+
+        ChessClock clock = controller.clock();
+
+        var white =
+                edu.sfsu.csc413.chess.model.Color.WHITE;
+
+        var black =
+                edu.sfsu.csc413.chess.model.Color.BLACK;
+
+        whiteClockLabel.setText(
+                clock.formattedTime(white)
+        );
+
+        blackClockLabel.setText(
+                clock.formattedTime(black)
+        );
+
+        boolean running = clock.isRunning();
+
+        boolean whiteActive =
+                running
+                        && clock.activePlayer() == white;
+
+        boolean blackActive =
+                running
+                        && clock.activePlayer() == black;
+
+        Color activeBorder = new Color(40, 170, 80);
+
+        whiteClockPanel.setBorder(
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(
+                                whiteActive
+                                        ? activeBorder
+                                        : Color.GRAY,
+                                3
+                        ),
+                        BorderFactory.createEmptyBorder(
+                                8, 10, 8, 10
+                        )
+                )
+        );
+
+        blackClockPanel.setBorder(
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(
+                                blackActive
+                                        ? activeBorder
+                                        : Color.GRAY,
+                                3
+                        ),
+                        BorderFactory.createEmptyBorder(
+                                8, 10, 8, 10
+                        )
+                )
+        );
+
+        // M9: Warn players when time is low.
+        whiteClockLabel.setForeground(
+                clock.remainingSeconds(white) <= 30
+                        ? new Color(210, 40, 40)
+                        : Color.BLACK
+        );
+
+        blackClockLabel.setForeground(
+                clock.remainingSeconds(black) <= 30
+                        ? new Color(255, 80, 80)
+                        : Color.WHITE
+        );
+    }
+
+
+    /**
+     * M9: Starts periodic graphical clock updates.
+     */
+    private void startClockRefresh() {
+
+        if (!controller.isTimedGame()) {
+            return;
+        }
+
+        clockRefreshTimer = new Timer(
+                100,
+                event -> {
+
+                    boolean timedOut =
+                            controller.checkTimeout();
+
+                    updateClockDisplay();
+
+                    if (timedOut) {
+
+                        turnLabel.setText("Game over");
+
+                        statusLabel.setText(
+                                "Status: TIME EXPIRED"
+                        );
+                    }
+
+                    if (controller.isGameFinished()) {
+
+                        selected = null;
+
+                        if (undoButton != null) {
+                            undoButton.setEnabled(false);
+                        }
+
+                        if (boardPanel != null) {
+                            boardPanel.repaint();
+                        }
+
+                        clockRefreshTimer.stop();
+                    }
+                }
+        );
+
+        updateClockDisplay();
+
+        clockRefreshTimer.start();
+    }
+
 
     private void createWindow() {
         if (frame != null) {
@@ -96,6 +376,23 @@ public class SwingView implements BoardView {
 
         frame = new JFrame("CSC 413 Chess");
         frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        // M9: Release clock resources when the window is closed.
+        frame.addWindowListener(new WindowAdapter() {
+
+            @Override
+            public void windowClosed(WindowEvent event) {
+
+                if (clockRefreshTimer != null) {
+                    clockRefreshTimer.stop();
+                }
+
+                if (controller != null
+                        && controller.isTimedGame()) {
+
+                    controller.clock().stop();
+                }
+            }
+        });
         frame.setLayout(new BorderLayout(10, 10));
 
         boardPanel = new BoardPanel();
@@ -115,7 +412,28 @@ public class SwingView implements BoardView {
         info.add(turnLabel, infoConstraints);
         infoConstraints.gridy++;
         info.add(statusLabel, infoConstraints);
-        sidePanel.add(info, BorderLayout.NORTH);
+        // M9: Add the chess clocks above the game information.
+        JPanel topPanel = new JPanel(
+                new BorderLayout(8, 8)
+        );
+
+        if (controller.isTimedGame()) {
+
+            topPanel.add(
+                    createChessClockDisplay(),
+                    BorderLayout.NORTH
+            );
+        }
+
+        topPanel.add(
+                info,
+                BorderLayout.CENTER
+        );
+
+        sidePanel.add(
+                topPanel,
+                BorderLayout.NORTH
+        );
 
         messageArea = new JTextArea(10, 22);
         messageArea.setEditable(false);
@@ -123,7 +441,7 @@ public class SwingView implements BoardView {
         messageArea.setWrapStyleWord(true);
         sidePanel.add(new JScrollPane(messageArea), BorderLayout.CENTER);
 
-        JButton undoButton = new JButton("Undo");
+        undoButton = new JButton("Undo");
         undoButton.addActionListener(event -> {
             selected = null;
             controller.handle(new PlayerAction.Undo());
@@ -137,10 +455,15 @@ public class SwingView implements BoardView {
         frame.setMinimumSize(new Dimension(850, 650));
         frame.setLocationByPlatform(true);
         frame.setVisible(true);
+        startClockRefresh();
     }
 
     private void handleSquareClick(int file, int rank) {
-        if (game == null || game.isGameOver()) {
+        if (game == null
+                || controller == null
+                || controller.checkTimeout()
+                || controller.isGameFinished()) {
+
             return;
         }
 
