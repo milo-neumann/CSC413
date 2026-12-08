@@ -6,10 +6,8 @@ import edu.sfsu.csc413.chess.engine.ChessBot;
 import edu.sfsu.csc413.chess.model.Move;
 import edu.sfsu.csc413.chess.model.PieceType;
 
-import javax.swing.SwingUtilities;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
 
 /**
  * Connects the player's decisions to the game: carry out what was asked, then
@@ -160,22 +158,19 @@ public class GameController {
             return;
         }
 
-        if (SwingUtilities.isEventDispatchThread()) {
-            botThinking = true;
-            ChessBot computer = bot.orElseThrow();
-            CompletableFuture
-                    .supplyAsync(() -> computer.chooseMove(game))
-                    .thenAccept(choice -> SwingUtilities.invokeLater(() -> {
-                        botThinking = false;
-                        if (!quitRequested && !game.isGameOver()
-                                && game.sideToMove()
-                                == edu.sfsu.csc413.chess.model.Color.BLACK) {
-                            choice.ifPresent(game::play);
-                        }
-                        finishAction();
-                    }));
-        } else {
+        botThinking = true;
+        try {
             bot.orElseThrow().chooseMove(game).ifPresent(game::play);
+        } catch (RuntimeException exception) {
+            // Roll back the unpaired White move so the human can retry.
+            if (game.sideToMove() == edu.sfsu.csc413.chess.model.Color.BLACK
+                    && !game.history().isEmpty()) {
+                game.undoLastMove();
+            }
+            // A failed bot must not strand the controller in "thinking" state.
+            view.showMessage("Computer move failed.");
+        } finally {
+            botThinking = false;
         }
     }
 

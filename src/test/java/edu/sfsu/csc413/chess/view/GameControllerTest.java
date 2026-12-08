@@ -1,6 +1,7 @@
 package edu.sfsu.csc413.chess.view;
 
 import edu.sfsu.csc413.chess.engine.Game;
+import edu.sfsu.csc413.chess.engine.RandomBot;
 import edu.sfsu.csc413.chess.factory.BoardFactory;
 import edu.sfsu.csc413.chess.engine.GameStatus;
 import edu.sfsu.csc413.chess.engine.ChessBot;
@@ -14,6 +15,8 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Random;
+import javax.swing.SwingUtilities;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -273,5 +276,39 @@ class GameControllerTest {
 
         assertTrue(game.history().isEmpty());
         assertEquals(Color.WHITE, game.sideToMove());
+    }
+
+    @Test
+    @DisplayName("bot selection stays on the Swing event thread")
+    void botSelectionDoesNotRaceSwingRendering() throws Exception {
+        Game game = new Game();
+        RecordingView view = new RecordingView();
+        boolean[] selectedOnEdt = {false};
+        RandomBot seededBot = new RandomBot(new Random(413L));
+        GameController controller = new GameController(game, view, currentGame -> {
+            selectedOnEdt[0] = SwingUtilities.isEventDispatchThread();
+            return seededBot.chooseMove(currentGame);
+        });
+
+        SwingUtilities.invokeAndWait(() ->
+                controller.handle(new PlayerAction.Move("e2e4")));
+
+        assertTrue(selectedOnEdt[0]);
+        assertEquals(2, game.history().size());
+    }
+
+    @Test
+    @DisplayName("bot exceptions clear the thinking state")
+    void botExceptionDoesNotStrandController() throws Exception {
+        Game game = new Game();
+        RecordingView view = new RecordingView();
+        GameController controller = new GameController(game, view,
+                currentGame -> { throw new IllegalStateException("test failure"); });
+
+        SwingUtilities.invokeAndWait(() ->
+                controller.handle(new PlayerAction.Move("e2e4")));
+
+        assertTrue(controller.isHumanTurn());
+        assertTrue(view.said("Computer move failed."), view.messages.toString());
     }
 }
