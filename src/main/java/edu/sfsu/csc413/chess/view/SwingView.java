@@ -140,7 +140,7 @@ public class SwingView implements BoardView {
     }
 
     private void handleSquareClick(int file, int rank) {
-        if (game == null || game.isGameOver()) {
+        if (game == null || game.isGameOver() || !controller.isHumanTurn()) {
             return;
         }
 
