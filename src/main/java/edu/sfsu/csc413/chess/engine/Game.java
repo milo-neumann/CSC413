@@ -32,31 +32,41 @@ public class Game {
     private boolean whiteQueenSide;
     private boolean blackKingSide;
     private boolean blackQueenSide;
+    private Position enPassantTarget;
     private final List<CastlingRights> rightsHistory = new ArrayList<>();
 
     /**
      * Starts a game from the standard opening position.
      */
     public Game() {
-        this(BoardFactory.standard(), Color.WHITE, true, true, true, true);
+        this(BoardFactory.standard(), Color.WHITE, true, true, true, true, null);
     }
 
     /**
      * Starts a game from a given position — used by tests and FEN loading.
      */
     public Game(Board board, Color sideToMove) {
-        this(board, sideToMove, false, false, false, false);
+        this(board, sideToMove, false, false, false, false, null);
     }
 
     public Game(Board board, Color sideToMove,
                 boolean whiteKingSide, boolean whiteQueenSide,
                 boolean blackKingSide, boolean blackQueenSide) {
+        this(board, sideToMove, whiteKingSide, whiteQueenSide,
+                blackKingSide, blackQueenSide, null);
+    }
+
+    public Game(Board board, Color sideToMove,
+                boolean whiteKingSide, boolean whiteQueenSide,
+                boolean blackKingSide, boolean blackQueenSide,
+                Position enPassantTarget) {
         this.board = board;
         this.sideToMove = sideToMove;
         this.whiteKingSide = whiteKingSide;
         this.whiteQueenSide = whiteQueenSide;
         this.blackKingSide = blackKingSide;
         this.blackQueenSide = blackQueenSide;
+        this.enPassantTarget = enPassantTarget;
     }
 
     public Board board() {
@@ -87,7 +97,8 @@ public class Game {
      */
     public List<Move> legalMoves() {
         return MoveGenerator.legalMoves(board, sideToMove,
-                whiteKingSide, whiteQueenSide, blackKingSide, blackQueenSide);
+                whiteKingSide, whiteQueenSide, blackKingSide, blackQueenSide,
+                enPassantTarget);
     }
 
     /**
@@ -127,9 +138,11 @@ public class Game {
     /** Applies a move already selected from {@link #legalMoves()}. */
     void playUnchecked(Move move) {
         rightsHistory.add(new CastlingRights(
-                whiteKingSide, whiteQueenSide, blackKingSide, blackQueenSide));
+                whiteKingSide, whiteQueenSide, blackKingSide, blackQueenSide,
+                enPassantTarget));
         board.apply(move);
         updateCastlingRights(move);
+        updateEnPassantTarget(move);
         history.add(move);
         sideToMove = sideToMove.opposite();
     }
@@ -153,6 +166,7 @@ public class Game {
         whiteQueenSide = previous.whiteQueenSide;
         blackKingSide = previous.blackKingSide;
         blackQueenSide = previous.blackQueenSide;
+        enPassantTarget = previous.enPassantTarget;
         sideToMove = sideToMove.opposite();
 
         return Optional.of(move);
@@ -177,6 +191,20 @@ public class Game {
 
     public boolean canCastleQueenSide(Color color) {
         return color == Color.WHITE ? whiteQueenSide : blackQueenSide;
+    }
+
+    public Optional<Position> enPassantTarget() {
+        return Optional.ofNullable(enPassantTarget);
+    }
+
+    private void updateEnPassantTarget(Move move) {
+        if (move.moved().type() == PieceType.PAWN
+                && Math.abs(move.to().rank() - move.from().rank()) == 2) {
+            enPassantTarget = new Position(
+                    move.from().file(), (move.from().rank() + move.to().rank()) / 2);
+        } else {
+            enPassantTarget = null;
+        }
     }
 
     private void updateCastlingRights(Move move) {
@@ -218,6 +246,7 @@ public class Game {
     }
 
     private record CastlingRights(boolean whiteKingSide, boolean whiteQueenSide,
-                                  boolean blackKingSide, boolean blackQueenSide) {
+                                  boolean blackKingSide, boolean blackQueenSide,
+                                  Position enPassantTarget) {
     }
 }

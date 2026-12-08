@@ -2,6 +2,7 @@ package edu.sfsu.csc413.chess.engine;
 
 import edu.sfsu.csc413.chess.factory.BoardFactory;
 import edu.sfsu.csc413.chess.model.Color;
+import edu.sfsu.csc413.chess.model.Position;
 
 /** Loads the board and side to move from a Forsyth-Edwards Notation string. */
 public final class Fen {
@@ -43,7 +44,11 @@ public final class Fen {
             }
         }
 
+        Position enPassantTarget = fields[3].equals("-")
+                ? null : Position.parse(fields[3]);
+
         return new Game(BoardFactory.fromFen(fen), sideToMove,
-                whiteKingSide, whiteQueenSide, blackKingSide, blackQueenSide);
+                whiteKingSide, whiteQueenSide, blackKingSide, blackQueenSide,
+                enPassantTarget);
     }
 }

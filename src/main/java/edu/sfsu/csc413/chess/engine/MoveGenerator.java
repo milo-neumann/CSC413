@@ -48,11 +48,20 @@ public final class MoveGenerator {
     public static List<Move> legalMoves(Board board, Color color,
                                         boolean whiteKingSide, boolean whiteQueenSide,
                                         boolean blackKingSide, boolean blackQueenSide) {
+        return legalMoves(board, color, whiteKingSide, whiteQueenSide,
+                blackKingSide, blackQueenSide, null);
+    }
+
+    public static List<Move> legalMoves(Board board, Color color,
+                                        boolean whiteKingSide, boolean whiteQueenSide,
+                                        boolean blackKingSide, boolean blackQueenSide,
+                                        Position enPassantTarget) {
         List<Move> legal = new ArrayList<>();
 
         // M5: added checking for check before adding to legal moves
         for (Move move : pseudoLegalMoves(board, color,
-                whiteKingSide, whiteQueenSide, blackKingSide, blackQueenSide)) {
+                whiteKingSide, whiteQueenSide, blackKingSide, blackQueenSide,
+                enPassantTarget)) {
             // try move
             board.apply(move);
             // test for check
@@ -85,6 +94,14 @@ public final class MoveGenerator {
     static List<Move> pseudoLegalMoves(Board board, Color color,
                                        boolean whiteKingSide, boolean whiteQueenSide,
                                        boolean blackKingSide, boolean blackQueenSide) {
+        return pseudoLegalMoves(board, color, whiteKingSide, whiteQueenSide,
+                blackKingSide, blackQueenSide, null);
+    }
+
+    static List<Move> pseudoLegalMoves(Board board, Color color,
+                                       boolean whiteKingSide, boolean whiteQueenSide,
+                                       boolean blackKingSide, boolean blackQueenSide,
+                                       Position enPassantTarget) {
         List<Move> moves = new ArrayList<>();
 
         for (Position from : board.positionsOf(color)) {
@@ -96,8 +113,27 @@ public final class MoveGenerator {
         addCastlingMoves(moves, board, color,
                 color == Color.WHITE ? whiteKingSide : blackKingSide,
                 color == Color.WHITE ? whiteQueenSide : blackQueenSide);
+        addEnPassantMoves(moves, board, color, enPassantTarget);
 
         return moves;
+    }
+
+    private static void addEnPassantMoves(List<Move> moves, Board board, Color color,
+                                          Position target) {
+        if (target == null) return;
+        int dir = color.pawnDirection();
+        for (Position from : board.positionsOf(color)) {
+            if (board.pieceAt(from).type() != PieceType.PAWN
+                    || target.rank() != from.rank() + dir
+                    || !board.isEmpty(target)
+                    || Math.abs(target.file() - from.file()) != 1) continue;
+
+            Position capturedSquare = new Position(target.file(), from.rank());
+            if (hasPiece(board, capturedSquare, color.opposite(), PieceType.PAWN)) {
+                moves.add(Move.enPassant(from, target, board.pieceAt(from),
+                        board.pieceAt(capturedSquare)));
+            }
+        }
     }
 
     private static void addCastlingMoves(List<Move> moves, Board board, Color color,

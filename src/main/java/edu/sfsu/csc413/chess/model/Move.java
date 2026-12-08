@@ -19,28 +19,40 @@ package edu.sfsu.csc413.chess.model;
  * @param moved       the piece that moved
  * @param captured    the piece removed by this move, or null for a quiet move
  * @param promotesTo  the type a pawn became, or null if this is not a promotion
+ * @param enPassant   whether this is an en-passant capture
  */
-public record Move(Position from, Position to, Piece moved, Piece captured, PieceType promotesTo) {
+public record Move(Position from, Position to, Piece moved, Piece captured,
+                    PieceType promotesTo, boolean enPassant) {
+
+    public Move(Position from, Position to, Piece moved, Piece captured,
+                PieceType promotesTo) {
+        this(from, to, moved, captured, promotesTo, false);
+    }
 
     /**
      * A move to an empty square.
      */
     public static Move quiet(Position from, Position to, Piece moved) {
-        return new Move(from, to, moved, null, null);
+        return new Move(from, to, moved, null, null, false);
     }
 
     /**
      * A move that removes an enemy piece from the destination square.
      */
     public static Move capture(Position from, Position to, Piece moved, Piece captured) {
-        return new Move(from, to, moved, captured, null);
+        return new Move(from, to, moved, captured, null, false);
     }
 
     /**
      * A pawn reaching the far rank and becoming {@code promotesTo}.
      */
     public static Move promotion(Position from, Position to, Piece moved, Piece captured, PieceType promotesTo) {
-        return new Move(from, to, moved, captured, promotesTo);    }
+        return new Move(from, to, moved, captured, promotesTo, false);
+    }
+
+    public static Move enPassant(Position from, Position to, Piece moved, Piece captured) {
+        return new Move(from, to, moved, captured, null, true);
+    }
 
     public boolean isCapture() {
         return captured != null;
@@ -48,6 +60,10 @@ public record Move(Position from, Position to, Piece moved, Piece captured, Piec
 
     public boolean isPromotion() {
         return promotesTo != null;
+    }
+
+    public boolean isEnPassant() {
+        return enPassant;
     }
 
     /**

@@ -116,6 +116,12 @@ public class Board {
             return;
         }
 
+        if (move.isEnPassant()) {
+            place(new Position(move.to().file(), move.from().rank()), null);
+            place(move.to(), move.moved());
+            return;
+        }
+
         if (move.isPromotion()) {
             Piece promotedPiece;
 
@@ -155,6 +161,12 @@ public class Board {
             Piece rook = pieceAt(rookFrom);
             place(rookFrom, null);
             place(rookTo, rook);
+            return;
+        }
+        if (move.isEnPassant()) {
+            place(move.from(), move.moved());
+            place(move.to(), null);
+            place(new Position(move.to().file(), move.from().rank()), move.captured());
             return;
         }
         place(move.from(), move.moved());
