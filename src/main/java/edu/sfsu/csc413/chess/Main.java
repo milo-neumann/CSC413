@@ -3,6 +3,7 @@ package edu.sfsu.csc413.chess;
 import edu.sfsu.csc413.chess.engine.Game;
 import edu.sfsu.csc413.chess.engine.GreedyBot;
 import edu.sfsu.csc413.chess.engine.RandomBot;
+import edu.sfsu.csc413.chess.engine.TacticalBot;
 import edu.sfsu.csc413.chess.view.BoardView;
 import edu.sfsu.csc413.chess.view.ColoredTerminalView;
 import edu.sfsu.csc413.chess.view.ConsoleView;
@@ -25,8 +26,12 @@ public final class Main {
                 && (args[0].equalsIgnoreCase("greedy")
                 || args[0].equalsIgnoreCase("swing-greedy"))
                 || swing && args.length > 1 && args[1].equalsIgnoreCase("greedy");
+        boolean swingTactical = args.length > 0
+                && (args[0].equalsIgnoreCase("tactical")
+                || args[0].equalsIgnoreCase("swing-tactical"))
+                || swing && args.length > 1 && args[1].equalsIgnoreCase("tactical");
 
-        if (swing || swingBot || swingGreedy) {
+        if (swing || swingBot || swingGreedy || swingTactical) {
             view = new SwingView();
         } else if (args.length > 0 && args[0].equalsIgnoreCase("colored")) {
             view = new ColoredTerminalView();
@@ -36,7 +41,9 @@ public final class Main {
             view = new ConsoleView();
         }
 
-        GameController controller = swingGreedy
+        GameController controller = swingTactical
+                ? new GameController(game, view, new TacticalBot())
+                : swingGreedy
                 ? new GameController(game, view, new GreedyBot())
                 : swingBot
                 ? new GameController(game, view, new RandomBot())
