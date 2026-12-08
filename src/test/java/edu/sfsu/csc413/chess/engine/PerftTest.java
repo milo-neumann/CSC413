@@ -13,58 +13,68 @@ class PerftTest {
     private static final String POSITION_THREE =
             "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1";
 
+    private static void assertPerft(String name, String fen, int depth, long expected) {
+        System.out.printf("PERFT START %s depth=%d%n", name, depth);
+        long started = System.nanoTime();
+        long actual = Perft.count(Fen.load(fen), depth);
+        long elapsedMillis = (System.nanoTime() - started) / 1_000_000;
+        System.out.printf("PERFT END %s depth=%d expected=%d actual=%d timeMs=%d%n",
+                name, depth, expected, actual, elapsedMillis);
+        assertEquals(expected, actual);
+    }
+
     @Test
     void startingPositionDepthOne() {
-        assertEquals(20, Perft.count(Fen.load(START), 1));
+        assertPerft("start", START, 1, 20);
     }
 
     @Test
     void startingPositionDepthTwo() {
-        assertEquals(400, Perft.count(Fen.load(START), 2));
+        assertPerft("start", START, 2, 400);
     }
 
     @Test
     void startingPositionDepthThree() {
-        assertEquals(8902, Perft.count(Fen.load(START), 3));
+        assertPerft("start", START, 3, 8902);
     }
 
     @Test
     void startingPositionDepthFour() {
-        assertEquals(197281, Perft.count(Fen.load(START), 4));
+        assertPerft("start", START, 4, 197281);
     }
 
     @Test
     void kiwipeteDepthOne() {
-        assertEquals(48, Perft.count(Fen.load(KIWIPETE), 1));
+        assertPerft("kiwipete", KIWIPETE, 1, 48);
     }
 
     @Test
     void kiwipeteDepthTwo() {
-        assertEquals(2039, Perft.count(Fen.load(KIWIPETE), 2));
+        assertPerft("kiwipete", KIWIPETE, 2, 2039);
     }
 
     @Test
     void kiwipeteDepthThree() {
-        assertEquals(97862, Perft.count(Fen.load(KIWIPETE), 3));
+        assertPerft("kiwipete", KIWIPETE, 3, 97862);
     }
 
     @Test
     void kiwipeteDepthFour() {
-        assertEquals(4085603, Perft.count(Fen.load(KIWIPETE), 4));
+        assertPerft("kiwipete", KIWIPETE, 4, 4085603);
     }
 
     @Test
     void positionThreeDepthOne() {
-        assertEquals(14, Perft.count(Fen.load(POSITION_THREE), 1));
+        assertPerft("position3", POSITION_THREE, 1, 14);
     }
 
     @Test
     void positionThreeDepthTwo() {
-        assertEquals(191, Perft.count(Fen.load(POSITION_THREE), 2));
+        assertPerft("position3", POSITION_THREE, 2, 191);
     }
 
     @Test
     void positionThreeDepthThree() {
-        assertEquals(2812, Perft.count(Fen.load(POSITION_THREE), 3));
+        assertPerft("position3", POSITION_THREE, 3, 2812);
     }
 }

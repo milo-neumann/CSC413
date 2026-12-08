@@ -28,19 +28,35 @@ public class Game {
 
     private Color sideToMove;
 
+    private boolean whiteKingSide;
+    private boolean whiteQueenSide;
+    private boolean blackKingSide;
+    private boolean blackQueenSide;
+    private final List<CastlingRights> rightsHistory = new ArrayList<>();
+
     /**
      * Starts a game from the standard opening position.
      */
     public Game() {
-        this(BoardFactory.standard(), Color.WHITE);
+        this(BoardFactory.standard(), Color.WHITE, true, true, true, true);
     }
 
     /**
      * Starts a game from a given position — used by tests and FEN loading.
      */
     public Game(Board board, Color sideToMove) {
+        this(board, sideToMove, false, false, false, false);
+    }
+
+    public Game(Board board, Color sideToMove,
+                boolean whiteKingSide, boolean whiteQueenSide,
+                boolean blackKingSide, boolean blackQueenSide) {
         this.board = board;
         this.sideToMove = sideToMove;
+        this.whiteKingSide = whiteKingSide;
+        this.whiteQueenSide = whiteQueenSide;
+        this.blackKingSide = blackKingSide;
+        this.blackQueenSide = blackQueenSide;
     }
 
     public Board board() {
@@ -70,7 +86,8 @@ public class Game {
      * or its callers.
      */
     public List<Move> legalMoves() {
-        return MoveGenerator.legalMoves(board, sideToMove);
+        return MoveGenerator.legalMoves(board, sideToMove,
+                whiteKingSide, whiteQueenSide, blackKingSide, blackQueenSide);
     }
 
     /**
@@ -104,7 +121,15 @@ public class Game {
             throw new IllegalArgumentException("Illegal move: " + move);
         }
 
+        playUnchecked(move);
+    }
+
+    /** Applies a move already selected from {@link #legalMoves()}. */
+    void playUnchecked(Move move) {
+        rightsHistory.add(new CastlingRights(
+                whiteKingSide, whiteQueenSide, blackKingSide, blackQueenSide));
         board.apply(move);
+        updateCastlingRights(move);
         history.add(move);
         sideToMove = sideToMove.opposite();
     }
@@ -123,16 +148,76 @@ public class Game {
         Move move = history.remove(history.size() - 1);
 
         board.undo(move);
+        CastlingRights previous = rightsHistory.remove(rightsHistory.size() - 1);
+        whiteKingSide = previous.whiteKingSide;
+        whiteQueenSide = previous.whiteQueenSide;
+        blackKingSide = previous.blackKingSide;
+        blackQueenSide = previous.blackQueenSide;
         sideToMove = sideToMove.opposite();
 
         return Optional.of(move);
     }
 
     public GameStatus status() {
-        return MoveGenerator.status(board, sideToMove);
+        boolean inCheck = MoveGenerator.isInCheck(board, sideToMove);
+        boolean hasMoves = !legalMoves().isEmpty();
+        if (!hasMoves) {
+            return inCheck ? GameStatus.CHECKMATE : GameStatus.STALEMATE;
+        }
+        return inCheck ? GameStatus.CHECK : GameStatus.IN_PROGRESS;
     }
 
     public boolean isGameOver() {
         return status().isGameOver();
+    }
+
+    public boolean canCastleKingSide(Color color) {
+        return color == Color.WHITE ? whiteKingSide : blackKingSide;
+    }
+
+    public boolean canCastleQueenSide(Color color) {
+        return color == Color.WHITE ? whiteQueenSide : blackQueenSide;
+    }
+
+    private void updateCastlingRights(Move move) {
+        Color color = move.moved().color();
+        if (move.moved().type() == PieceType.KING) setCastlingRights(color, false, false);
+        if (move.moved().type() == PieceType.ROOK) removeRookRight(color, move.from());
+        if (move.captured() != null && move.captured().type() == PieceType.ROOK) {
+            removeRookRight(move.captured().color(), move.to());
+        }
+    }
+
+    private void removeRookRight(Color color, Position square) {
+        if (square.equals(homeRook(color, true))) setKingSide(color, false);
+        else if (square.equals(homeRook(color, false))) setQueenSide(color, false);
+    }
+
+    private static Position homeRook(Color color, boolean kingSide) {
+        return new Position(kingSide ? 7 : 0, color == Color.WHITE ? 0 : 7);
+    }
+
+    private void setCastlingRights(Color color, boolean kingSide, boolean queenSide) {
+        if (color == Color.WHITE) {
+            whiteKingSide = kingSide;
+            whiteQueenSide = queenSide;
+        } else {
+            blackKingSide = kingSide;
+            blackQueenSide = queenSide;
+        }
+    }
+
+    private void setKingSide(Color color, boolean value) {
+        if (color == Color.WHITE) whiteKingSide = value;
+        else blackKingSide = value;
+    }
+
+    private void setQueenSide(Color color, boolean value) {
+        if (color == Color.WHITE) whiteQueenSide = value;
+        else blackQueenSide = value;
+    }
+
+    private record CastlingRights(boolean whiteKingSide, boolean whiteQueenSide,
+                                  boolean blackKingSide, boolean blackQueenSide) {
     }
 }

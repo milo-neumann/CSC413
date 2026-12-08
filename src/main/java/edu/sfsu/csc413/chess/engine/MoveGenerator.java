@@ -4,6 +4,7 @@ import edu.sfsu.csc413.chess.model.Board;
 import edu.sfsu.csc413.chess.model.Color;
 import edu.sfsu.csc413.chess.model.Move;
 import edu.sfsu.csc413.chess.model.Position;
+import edu.sfsu.csc413.chess.model.PieceType;
 
 import java.util.List;
 import java.util.ArrayList;
@@ -41,10 +42,17 @@ public final class MoveGenerator {
      * when it tightens.
      */
     public static List<Move> legalMoves(Board board, Color color) {
+        return legalMoves(board, color, false, false, false, false);
+    }
+
+    public static List<Move> legalMoves(Board board, Color color,
+                                        boolean whiteKingSide, boolean whiteQueenSide,
+                                        boolean blackKingSide, boolean blackQueenSide) {
         List<Move> legal = new ArrayList<>();
 
         // M5: added checking for check before adding to legal moves
-        for (Move move : pseudoLegalMoves(board, color)) {
+        for (Move move : pseudoLegalMoves(board, color,
+                whiteKingSide, whiteQueenSide, blackKingSide, blackQueenSide)) {
             // try move
             board.apply(move);
             // test for check
@@ -71,6 +79,12 @@ public final class MoveGenerator {
      * {@code Game}.
      */
     static List<Move> pseudoLegalMoves(Board board, Color color) {
+        return pseudoLegalMoves(board, color, false, false, false, false);
+    }
+
+    static List<Move> pseudoLegalMoves(Board board, Color color,
+                                       boolean whiteKingSide, boolean whiteQueenSide,
+                                       boolean blackKingSide, boolean blackQueenSide) {
         List<Move> moves = new ArrayList<>();
 
         for (Position from : board.positionsOf(color)) {
@@ -79,7 +93,53 @@ public final class MoveGenerator {
             );
         }
 
+        addCastlingMoves(moves, board, color,
+                color == Color.WHITE ? whiteKingSide : blackKingSide,
+                color == Color.WHITE ? whiteQueenSide : blackQueenSide);
+
         return moves;
+    }
+
+    private static void addCastlingMoves(List<Move> moves, Board board, Color color,
+                                         boolean kingSide, boolean queenSide) {
+        int rank = color == Color.WHITE ? 0 : 7;
+        Position king = new Position(4, rank);
+        if (!hasPiece(board, king, color, PieceType.KING) || isInCheck(board, color)) return;
+
+        if (kingSide && canCastle(board, color, true)
+                && safeKingStep(board, color, king, new Position(5, rank))) {
+            moves.add(Move.quiet(king, new Position(6, rank), board.pieceAt(king)));
+        }
+        if (queenSide && canCastle(board, color, false)
+                && safeKingStep(board, color, king, new Position(3, rank))) {
+            moves.add(Move.quiet(king, new Position(2, rank), board.pieceAt(king)));
+        }
+    }
+
+    private static boolean canCastle(Board board, Color color, boolean kingSide) {
+        int rank = color == Color.WHITE ? 0 : 7;
+        int rookFile = kingSide ? 7 : 0;
+        if (!hasPiece(board, new Position(rookFile, rank), color, PieceType.ROOK)) return false;
+        int firstEmptyFile = kingSide ? 5 : 1;
+        int lastEmptyFile = kingSide ? 6 : 3;
+        for (int file = firstEmptyFile; file <= lastEmptyFile; file++) {
+            if (!board.isEmpty(new Position(file, rank))) return false;
+        }
+        return true;
+    }
+
+    private static boolean safeKingStep(Board board, Color color, Position from, Position to) {
+        Move step = Move.quiet(from, to, board.pieceAt(from));
+        board.apply(step);
+        boolean safe = !isInCheck(board, color);
+        board.undo(step);
+        return safe;
+    }
+
+    private static boolean hasPiece(Board board, Position position, Color color, PieceType type) {
+        return board.pieceAt(position) != null
+                && board.pieceAt(position).color() == color
+                && board.pieceAt(position).type() == type;
     }
 
     // determines if a piece is in danger within opponents next move

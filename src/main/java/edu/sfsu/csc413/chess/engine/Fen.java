@@ -15,8 +15,8 @@ public final class Fen {
         }
 
         String[] fields = fen.trim().split("\\s+");
-        if (fields.length < 2) {
-            throw new IllegalArgumentException("FEN needs a side-to-move field");
+        if (fields.length < 4) {
+            throw new IllegalArgumentException("FEN needs side and castling fields");
         }
 
         Color sideToMove = switch (fields[1]) {
@@ -26,6 +26,24 @@ public final class Fen {
                     "Invalid FEN side to move: " + fields[1]);
         };
 
-        return new Game(BoardFactory.fromFen(fen), sideToMove);
+        boolean whiteKingSide = false;
+        boolean whiteQueenSide = false;
+        boolean blackKingSide = false;
+        boolean blackQueenSide = false;
+        if (!fields[2].equals("-")) {
+            for (char right : fields[2].toCharArray()) {
+                switch (right) {
+                    case 'K' -> whiteKingSide = true;
+                    case 'Q' -> whiteQueenSide = true;
+                    case 'k' -> blackKingSide = true;
+                    case 'q' -> blackQueenSide = true;
+                    default -> throw new IllegalArgumentException(
+                            "Invalid FEN castling rights: " + fields[2]);
+                }
+            }
+        }
+
+        return new Game(BoardFactory.fromFen(fen), sideToMove,
+                whiteKingSide, whiteQueenSide, blackKingSide, blackQueenSide);
     }
 }

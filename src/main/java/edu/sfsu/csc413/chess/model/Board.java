@@ -104,6 +104,18 @@ public class Board {
     public void apply(Move move) {
         place(move.from(), null);
 
+        if (isCastle(move)) {
+            place(move.to(), move.moved());
+            int rank = move.from().rank();
+            boolean kingSide = move.to().file() > move.from().file();
+            Position rookFrom = new Position(kingSide ? 7 : 0, rank);
+            Position rookTo = new Position(kingSide ? 5 : 3, rank);
+            Piece rook = pieceAt(rookFrom);
+            place(rookFrom, null);
+            place(rookTo, rook);
+            return;
+        }
+
         if (move.isPromotion()) {
             Piece promotedPiece;
 
@@ -133,8 +145,25 @@ public class Board {
     }
 
     public void undo(Move move) {
+        if (isCastle(move)) {
+            place(move.from(), move.moved());
+            place(move.to(), null);
+            int rank = move.from().rank();
+            boolean kingSide = move.to().file() > move.from().file();
+            Position rookFrom = new Position(kingSide ? 5 : 3, rank);
+            Position rookTo = new Position(kingSide ? 7 : 0, rank);
+            Piece rook = pieceAt(rookFrom);
+            place(rookFrom, null);
+            place(rookTo, rook);
+            return;
+        }
         place(move.from(), move.moved());
         place(move.to(), move.captured());
+    }
+
+    private static boolean isCastle(Move move) {
+        return move.moved().type() == PieceType.KING
+                && Math.abs(move.to().file() - move.from().file()) == 2;
     }
 
 } 

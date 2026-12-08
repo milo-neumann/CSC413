@@ -18,7 +18,8 @@ public final class Perft {
 
         long nodes = 0;
         for (Move move : game.legalMoves()) {
-            game.play(move);
+            // The move came from legalMoves(); avoid regenerating that list in play().
+            game.playUnchecked(move);
             nodes += count(game, depth - 1);
             game.undoLastMove();
         }
