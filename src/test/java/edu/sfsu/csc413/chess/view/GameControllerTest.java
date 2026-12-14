@@ -1,8 +1,10 @@
 package edu.sfsu.csc413.chess.view;
 
 import edu.sfsu.csc413.chess.engine.Game;
+import edu.sfsu.csc413.chess.engine.RandomBot;
 import edu.sfsu.csc413.chess.factory.BoardFactory;
 import edu.sfsu.csc413.chess.engine.GameStatus;
+import edu.sfsu.csc413.chess.engine.ChessBot;
 import edu.sfsu.csc413.chess.model.Color;
 import edu.sfsu.csc413.chess.model.PieceType;
 import edu.sfsu.csc413.chess.model.Position;
@@ -13,6 +15,8 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Random;
+import javax.swing.SwingUtilities;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -213,5 +217,98 @@ class GameControllerTest {
 
         assertEquals(PieceType.ROOK,
                 game.board().pieceAt(Position.parse("e8")).type());
+    }
+
+    @Test
+    @DisplayName("bot mode plays Black after a legal White move")
+    void botPlaysAfterHumanMove() {
+        Game game = new Game();
+        RecordingView view = new RecordingView();
+        ChessBot bot = currentGame -> currentGame.findLegalMove("e7e5");
+        GameController controller = new GameController(game, view, bot);
+
+        controller.handle(new PlayerAction.Move("e2e4"));
+
+        assertEquals(List.of("e2e4", "e7e5"),
+                game.history().stream().map(Object::toString).toList());
+        assertTrue(controller.isHumanTurn());
+    }
+
+    @Test
+    @DisplayName("illegal White input does not trigger the bot")
+    void illegalMoveDoesNotTriggerBot() {
+        Game game = new Game();
+        RecordingView view = new RecordingView();
+        int[] calls = {0};
+        ChessBot bot = currentGame -> {
+            calls[0]++;
+            return currentGame.legalMoves().stream().findFirst();
+        };
+
+        new GameController(game, view, bot).handle(new PlayerAction.Move("e2e5"));
+
+        assertEquals(0, calls[0]);
+        assertTrue(game.history().isEmpty());
+    }
+
+    @Test
+    @DisplayName("bot mode rejects a human Black move")
+    void humanCannotPlayBlackTurn() {
+        Game game = new Game(BoardFactory.standard(), Color.BLACK);
+        RecordingView view = new RecordingView();
+        new GameController(game, view, currentGame -> currentGame.findLegalMove("e7e5"))
+                .handle(new PlayerAction.Move("e7e5"));
+
+        assertTrue(game.history().isEmpty());
+        assertTrue(view.said("computer's turn"), view.messages.toString());
+    }
+
+    @Test
+    @DisplayName("bot undo returns to the previous White decision")
+    void botUndoRemovesBothSidesTurn() {
+        Game game = new Game();
+        RecordingView view = new RecordingView();
+        GameController controller = new GameController(game, view,
+                currentGame -> currentGame.findLegalMove("e7e5"));
+
+        controller.handle(new PlayerAction.Move("e2e4"));
+        controller.handle(new PlayerAction.Undo());
+
+        assertTrue(game.history().isEmpty());
+        assertEquals(Color.WHITE, game.sideToMove());
+    }
+
+    @Test
+    @DisplayName("bot selection stays on the Swing event thread")
+    void botSelectionDoesNotRaceSwingRendering() throws Exception {
+        Game game = new Game();
+        RecordingView view = new RecordingView();
+        boolean[] selectedOnEdt = {false};
+        RandomBot seededBot = new RandomBot(new Random(413L));
+        GameController controller = new GameController(game, view, currentGame -> {
+            selectedOnEdt[0] = SwingUtilities.isEventDispatchThread();
+            return seededBot.chooseMove(currentGame);
+        });
+
+        SwingUtilities.invokeAndWait(() ->
+                controller.handle(new PlayerAction.Move("e2e4")));
+
+        assertTrue(selectedOnEdt[0]);
+        assertEquals(2, game.history().size());
+    }
+
+    @Test
+    @DisplayName("bot exceptions clear the thinking state")
+    void botExceptionDoesNotStrandController() throws Exception {
+        Game game = new Game();
+        RecordingView view = new RecordingView();
+        GameController controller = new GameController(game, view,
+                currentGame -> { throw new IllegalStateException("test failure"); });
+
+        SwingUtilities.invokeAndWait(() ->
+                controller.handle(new PlayerAction.Move("e2e4")));
+
+        assertTrue(controller.isHumanTurn());
+        assertTrue(view.said("Computer move failed."), view.messages.toString());
     }
 }
